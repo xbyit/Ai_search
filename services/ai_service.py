@@ -3,15 +3,36 @@ import re
 import requests
 from config import config
 
-API_URL = getattr(
-    config,
-    "AI_API_URL",
-    "https://dev-pycodz-blackbox.pantheonsite.io/DEvZ44d/deepseek.php",
-)
+session = requests.Session()
 
 
-def web_ai(urls: list[str] | str, query: str = "", timeout: int = 30) -> dict:
+def _parse_llm_json(raw_text: str) -> dict | list:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
+    return json.loads(cleaned)
+
+
+def search_web(query: str) -> dict:
+    try:
+        response = session.get(
+            config.SEARCH_API_URL,
+            params={"q": query},
+            timeout=config.REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        return response.json()
+    except requests.RequestException as e:
+        return {"error": f"Search request failed: {e}"}
+
+
+def web_ai(urls: list[str] | str, query: str = "", use_search: bool = True) -> dict | list:
     serialized_urls = urls if isinstance(urls, str) else json.dumps(urls)
+    search_context = ""
+
+    if query.strip() and use_search:
+        search_data = search_web(query)
+        if "error" not in search_data:
+            search_context = f"\nSearch context: {json.dumps(search_data)}"
+
     topic_instruction = (
         f"based on the topic: {query}"
         if query.strip()
@@ -19,29 +40,25 @@ def web_ai(urls: list[str] | str, query: str = "", timeout: int = 30) -> dict:
     )
 
     prompt = (
-        "Arrange the following JSON list of links using search "
-        f"{topic_instruction}. Return ONLY valid JSON.\n\n"
+        f"Arrange the following JSON list of links {topic_instruction}. "
+        "Return ONLY valid JSON.\n"
         f"URLs: {serialized_urls}"
+        f"{search_context}"
     )
 
     try:
-        response = requests.get(
-            API_URL,
+        response = session.get(
+            config.AI_API_URL,
             params={"text": prompt},
-            timeout=timeout,
+            timeout=config.REQUEST_TIMEOUT,
         )
         response.raise_for_status()
-
-        # Strip markdown code fences if the LLM wraps its JSON output
-        raw_text = re.sub(
-            r"^```(?:json)?\s*|\s*```$", "", response.text.strip()
-        )
-        return json.loads(raw_text)
+        return _parse_llm_json(response.text)
 
     except json.JSONDecodeError:
         return {
-            "error": "Response was not valid JSON",
-            "raw_response": response.text,
+            "error": "AI response was not valid JSON",
+            "raw_response": response.text if config.DEBUG else None,
         }
     except requests.RequestException as e:
-        return {"error": f"Request failed: {e}"}
+        return {"error": f"AI request failed: {e}"}
