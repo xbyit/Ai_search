@@ -1,170 +1,186 @@
-
-
 # Ai_search
-```markdown
-Ai_search is a Flask-based backend application designed to enhance search results for documents and videos using AI processing. It integrates external search services to refine and improve the relevance of search results.
-```
----
 
-## 📌 Table of Contents
+Ai_search is a Flask backend that finds web documents or videos with DuckDuckGo, then sends the results to an AI API for topic-based arrangement.
 
-- [Overview](#overview)
+## Table of Contents
+
 - [Features](#features)
-- [Tech Stack](#tech-stack)
+- [How It Works](#how-it-works)
+- [Requirements](#requirements)
 - [Installation](#installation)
 - [Configuration](#configuration)
-- [Usage](#usage)
-- [API Endpoints](#api-endpoints)
+- [Running the Server](#running-the-server)
+- [API](#api)
 - [Project Structure](#project-structure)
+- [Help Script](#help-script)
 - [Contributing](#contributing)
-- [License](#license)
 - [Contact](#contact)
-- [update](https://github.com/xbyit/Ai_search/blob/master/Update.md)
----
 
-## 📖 Overview
+## Features
 
-Ai_search leverages Flask blueprints to provide a modular backend supporting two main search functionalities:
+- Document search through DuckDuckGo text search
+- Video search through DuckDuckGo video search
+- AI processing of the returned URLs
+- Optional search context fetched from the configured search API
+- Flask blueprint-based API routing
 
-- **Document Search:** Fetches and enhances search results related to documents.
-- **Video Search:** Fetches and enhances search results related to videos.
+## How It Works
 
-Both endpoints combine search results from DuckDuckGo with AI processing to deliver more accurate and relevant responses.
+The document and video endpoints accept a JSON search query, obtain up to 10 web results or 5 video results, and pass those URLs to `web_ai()`. The AI service combines the URLs with the user's topic and, when available, additional search context, then asks the configured AI API to arrange the results as JSON.
 
----
+## Requirements
 
-## ✨ Features
+- Python 3
+- An accessible DuckDuckGo search service
+- A valid AI API endpoint
+- The Python packages in `requirements.txt`
 
-- **AI-Enhanced Search:** Merges traditional search results with AI-driven processing for improved accuracy.
-- **Modular Architecture:** Built using Flask blueprints, making it easy to extend.
-- **Dual Search Functionality:** Separate API endpoints for document and video searches.
-- **External API Integration:** Uses duckduckgo-search to query external data sources.
+## Installation
 
----
-
-## 📥 Installation
-
-1. **Clone the repository:**
-    ```sh
-    git clone https://github.com/xbyit/Ai_search.git
-    cd Ai_search
-    ```
-
-2. **Install dependencies:**
-
-    Ensure Python 3 is installed, then run:
-    ```sh
-    pip install -r requirements.txt
-    ```
-
-    Dependencies in `requirements.txt`:
-    ```sh
-    Flask==3.0.0
-    requests==2.31.0
-    duckduckgo-search==4.3
-    ```
-
----
-
-## ⚙️ Configuration
-
-Before running the application, update the configuration settings in `config.py`:
-```python
-DEBUG: Set to True for development, False for production.
-SEARCH_API_URL: URL of the external search engine.
-AI_API_URL: URL of the AI processing service.
-```
-
----
-
-## 🚀 Usage
-
-To start the application, run:
 ```sh
-python app.py
+git clone https://github.com/xbyit/Ai_search.git
+cd Ai_search
+
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
 ```
 
-The server will be available at:
-[http://0.0.0.0:5000](http://0.0.0.0:5000)
+The dependencies are:
 
----
+```text
+Flask==3.0.0
+requests==2.31.0
+duckduckgo-search==2025.4.1
+```
 
-## 📡 API Endpoints
+## Configuration
 
-### 🔍 Document Search
+Application settings are in `config.py`:
 
-- **Endpoint:** `/api/search/document`
-- **Method:** `POST`
-- **Description:** Accepts a JSON payload with a query string and returns AI-enhanced document search results.
+```python
+DEBUG = False
+SEARCH_API_URL = "https://stract.com/beta/api/search"
+AI_API_URL = "YOUR_AI_API_URL"
+REQUEST_TIMEOUT = 30
+```
 
-**Request:**
+- `SEARCH_API_URL` is used by `search_web()` to add external search context to AI prompts.
+- `AI_API_URL` must be set to an endpoint that accepts the prompt as a `text` query parameter.
+- `REQUEST_TIMEOUT` is the timeout, in seconds, for search and AI requests.
+- `DEBUG` controls whether raw AI response text is included in JSON decoding errors.
+
+Set `AI_API_URL` to a complete URL before starting the application.
+
+## Running the Server
+
+Start the Flask development server with:
+
+```sh
+python3 app.py
+```
+
+The server listens on `0.0.0.0:5000` and runs in debug mode when started directly through `app.py`.
+
+## API
+
+All endpoints accept JSON and are case-sensitive.
+
+### Search Documents
+
+```http
+POST /api/search/document
+Content-Type: application/json
+```
+
+Request:
+
 ```json
 {
   "query": "example search term"
 }
 ```
 
-**Response:**
+Success response:
+
 ```json
 {
-  "result": "AI processed search result"
+  "resulte": "AI processed response"
 }
 ```
 
-### 🎥 Video Search
+### Search Videos
 
-- **Endpoint:** `/api/search/video`
-- **Method:** `POST`
-- **Description:** Accepts a JSON payload with a query string and returns AI-enhanced video search results.
+```http
+POST /api/search/video
+Content-Type: application/json
+```
 
-**Request:**
+Request:
+
 ```json
 {
-  "query": "example video search term"
+  "query": "example video search"
 }
 ```
 
-**Response:**
+Success response:
+
 ```json
 {
-  "result": "AI processed search result"
+  "resulte": "AI processed response"
 }
 ```
 
-For more details, refer to `routes/api_routes.py`.
+### Error Responses
 
----
+- `400 {"error": "Query parameter is required."}` for a missing or empty `query`
+- `404 {"error": "No URLs found."}` when DuckDuckGo returns no results
+- `500 {"error": "Search request failed: ..."}`
+- `500 {"error": "AI request failed: ..."}`
+- `500 {"error": "AI response was not valid JSON", "raw_response": null}`
 
-## 📂 Project Structure
+Example request:
 
+```sh
+curl -X POST http://127.0.0.1:5000/api/search/document \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Flask API"}'
 ```
+
+Route names are case-sensitive. `/api/search/document` is valid; `/api/search/Document` is not.
+
+## Project Structure
+
+```text
 Ai_search/
-├── app.py                # Main application file initializing Flask and registering blueprints
-├── config.py             # Application configuration settings
+├── app.py                  # Flask application and blueprint registration
+├── config.py               # Search, AI, and timeout configuration
+├── help.py                 # Command-line help topics
+├── requirements.txt        # Python dependencies
+├── Update.md               # Route caveats and update notes
 ├── routes/
-│   └── api_routes.py     # API endpoint definitions
+│   └── api_routes.py       # Document and video API endpoints
 └── services/
-    ├── search_service.py # Integration with external search APIs (DuckDuckGo)
-    └── ai_service.py     # AI processing of search results
+    ├── ai_service.py       # AI prompt, search context, and response parsing
+    └── search_service.py   # DuckDuckGo web and video searches
 ```
 
----
+## Help Script
 
-## 🤝 Contributing
+Display command-line help topics with:
 
-Contributions are welcome! If you find an issue or have an enhancement proposal, please open an issue or submit a pull request.
+```sh
+python3 help.py
+python3 help.py --topic setup
+python3 help.py --topic run
+python3 help.py --topic about
+```
 
----
+## Contributing
 
-## 📜 License
+Contributions are welcome. Open an issue or submit a pull request for bugs and improvements.
 
-This project is open source. See the LICENSE file for more details.
+## Contact
 
----
-
-## 📧 Contact
-
-For questions or further information, contact the maintainer:
-
-- **Telegram:** [https://t.me/XTOOLPYCHAT](https://t.me/XTOOLPYCHAT)
-
+- Telegram: https://t.me/XTOOLPYCHAT
